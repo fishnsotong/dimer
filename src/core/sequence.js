@@ -109,6 +109,16 @@ export function normalizeDna(input) {
   };
 }
 
+export function cleanDna(input) {
+  const normalized = normalizeDna(input);
+
+  return {
+    value: normalized.sequence,
+    input: normalized,
+    stats: normalized.stats,
+  };
+}
+
 export function reverseComplement(input) {
   const normalized = normalizeDna(input);
   const value = Array.from(normalized.sequence)

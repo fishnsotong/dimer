@@ -1,4 +1,5 @@
-import { operations, runRecipe } from "../core/recipe.js";
+import { reportStats } from "../core/analysis.js";
+import { operationOrder, operations, recipePresets, runRecipe } from "../core/recipe.js";
 import { getProteinStats, getSequenceStats, normalizeDna } from "../core/sequence.js";
 
 const SAMPLE_SEQUENCE = `>insert_alpha
@@ -19,6 +20,7 @@ const elements = {
   outputStat3Label: document.querySelector("#output-stat-3-label"),
   runState: document.querySelector("#run-state"),
   recipeList: document.querySelector("#recipe-list"),
+  presetList: document.querySelector("#preset-list"),
   operationList: document.querySelector(".operation-list"),
   notice: document.querySelector("#notice"),
   runButton: document.querySelector("#run-button"),
@@ -26,7 +28,6 @@ const elements = {
   sampleButton: document.querySelector("#sample-button"),
   clearButton: document.querySelector("#clear-button"),
   copyButton: document.querySelector("#copy-button"),
-  operationChoices: document.querySelectorAll("[data-operation]"),
 };
 
 let recipe = ["reverse-complement"];
@@ -57,6 +58,19 @@ function renderOutputStats(dish) {
     return;
   }
 
+  if (dish.type === "report") {
+    const stats = reportStats(dish.value);
+
+    elements.outputTitle.textContent = "Report";
+    elements.outputStat1Label.textContent = "Lines";
+    elements.outputStat2Label.textContent = "Sections";
+    elements.outputStat3Label.textContent = "Chars";
+    elements.outputLength.textContent = String(stats.lines);
+    elements.outputGc.textContent = String(stats.sections);
+    elements.outputAmbiguous.textContent = String(stats.chars);
+    return;
+  }
+
   elements.outputTitle.textContent = "DNA";
   elements.outputStat1Label.textContent = "Length";
   elements.outputStat2Label.textContent = "GC";
@@ -65,7 +79,15 @@ function renderOutputStats(dish) {
 }
 
 function formatType(type) {
-  return type === "dna" ? "DNA" : "Protein";
+  if (type === "dna") {
+    return "DNA";
+  }
+
+  if (type === "protein") {
+    return "Protein";
+  }
+
+  return "Report";
 }
 
 function showNotice(message) {
@@ -315,13 +337,47 @@ function renderRecipe() {
     elements.recipeList.append(step);
   });
 
-  for (const choice of elements.operationChoices) {
+  for (const choice of elements.operationList.querySelectorAll("[data-operation]")) {
     const canAppend = getAppendValidation(choice.dataset.operation).valid;
     choice.draggable = true;
     choice.classList.toggle("is-append-blocked", !canAppend);
     choice.dataset.appendBlocked = String(!canAppend);
     choice.title = canAppend ? "Add to recipe" : "Drag into a valid position or remove later steps";
   }
+}
+
+function operationButton(operation) {
+  const button = document.createElement("button");
+  button.className = "operation-choice";
+  button.type = "button";
+  button.dataset.operation = operation.id;
+  button.innerHTML = `
+    <span class="add-mark">+</span>
+    <span>
+      <strong>${operation.name}</strong>
+      <small>${formatType(operation.inputType)} -> ${formatType(operation.outputType)}</small>
+    </span>
+  `;
+  return button;
+}
+
+function renderOperationLibrary() {
+  elements.operationList.replaceChildren(
+    ...operationOrder.map((operationId) => operationButton(operations[operationId])),
+  );
+}
+
+function renderPresetList() {
+  elements.presetList.replaceChildren(
+    ...recipePresets.map((preset, index) => {
+      const button = document.createElement("button");
+      button.className = "preset-choice";
+      button.type = "button";
+      button.dataset.presetIndex = String(index);
+      button.textContent = preset.name;
+      return button;
+    }),
+  );
 }
 
 function run() {
@@ -379,47 +435,72 @@ elements.clearButton.addEventListener("click", () => {
   elements.input.focus();
 });
 elements.copyButton.addEventListener("click", copyOutput);
-for (const choice of elements.operationChoices) {
-  choice.addEventListener("click", () => {
-    if (suppressNextClick) {
-      return;
-    }
+elements.presetList.addEventListener("click", (event) => {
+  const presetButton = event.target.closest("[data-preset-index]");
 
-    if (!getAppendValidation(choice.dataset.operation).valid) {
-      showNotice("That operation cannot be appended to the current recipe. Drag it into an earlier valid position, or remove later steps first.");
-      return;
-    }
+  if (!presetButton) {
+    return;
+  }
 
-    insertRecipeStep(choice.dataset.operation, recipe.length);
-  });
+  const preset = recipePresets[Number(presetButton.dataset.presetIndex)];
+  commitRecipe([...preset.recipe]);
+});
+elements.operationList.addEventListener("click", (event) => {
+  const choice = event.target.closest("[data-operation]");
 
-  choice.addEventListener("dragstart", (event) => {
-    dragState = {
+  if (!choice || suppressNextClick) {
+    return;
+  }
+
+  if (!getAppendValidation(choice.dataset.operation).valid) {
+    showNotice("That operation cannot be appended to the current recipe. Drag it into an earlier valid position, or remove later steps first.");
+    return;
+  }
+
+  insertRecipeStep(choice.dataset.operation, recipe.length);
+});
+elements.operationList.addEventListener("dragstart", (event) => {
+  const choice = event.target.closest("[data-operation]");
+
+  if (!choice) {
+    return;
+  }
+
+  dragState = {
+    operationId: choice.dataset.operation,
+    source: "library",
+  };
+  event.dataTransfer.effectAllowed = "copy";
+  event.dataTransfer.setData("text/plain", choice.dataset.operation);
+  choice.classList.add("is-dragging");
+});
+elements.operationList.addEventListener("pointerdown", (event) => {
+  const choice = event.target.closest("[data-operation]");
+
+  if (!choice) {
+    return;
+  }
+
+  startPointerDrag(
+    choice,
+    {
       operationId: choice.dataset.operation,
       source: "library",
-    };
-    event.dataTransfer.effectAllowed = "copy";
-    event.dataTransfer.setData("text/plain", choice.dataset.operation);
-    choice.classList.add("is-dragging");
-  });
+    },
+    event,
+  );
+});
+elements.operationList.addEventListener("dragend", (event) => {
+  const choice = event.target.closest("[data-operation]");
 
-  choice.addEventListener("pointerdown", (event) => {
-    startPointerDrag(
-      choice,
-      {
-        operationId: choice.dataset.operation,
-        source: "library",
-      },
-      event,
-    );
-  });
+  dragState = null;
 
-  choice.addEventListener("dragend", () => {
-    dragState = null;
+  if (choice) {
     choice.classList.remove("is-dragging");
-    clearDropTarget();
-  });
-}
+  }
+
+  clearDropTarget();
+});
 elements.recipeList.addEventListener("click", (event) => {
   if (suppressNextClick) {
     return;
@@ -559,5 +640,7 @@ document.addEventListener("pointerup", finishPointerDrag);
 document.addEventListener("pointercancel", finishPointerDrag);
 
 elements.input.value = SAMPLE_SEQUENCE;
+renderOperationLibrary();
+renderPresetList();
 renderRecipe();
 run();

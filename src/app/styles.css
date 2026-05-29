@@ -24,6 +24,7 @@ body {
   min-width: 320px;
   background: var(--bg);
   color: var(--text);
+  overflow: hidden;
 }
 
 button,
@@ -48,7 +49,8 @@ textarea:focus-visible {
 }
 
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -104,7 +106,8 @@ textarea:focus-visible {
 .workspace {
   width: 100%;
   max-width: none;
-  min-height: calc(100vh - 73px);
+  height: calc(100vh - 73px);
+  min-height: 0;
   margin: 0 auto;
   padding: 14px;
   display: grid;
@@ -115,16 +118,20 @@ textarea:focus-visible {
 
 .builder-column {
   min-width: 0;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(170px, 0.42fr) minmax(230px, 0.58fr);
   gap: 14px;
+  overflow: hidden;
 }
 
 .io-stack {
   min-width: 0;
+  min-height: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
+  overflow: hidden;
 }
 
 .panel {
@@ -136,6 +143,7 @@ textarea:focus-visible {
   border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow);
+  overflow: hidden;
 }
 
 .panel-heading {
@@ -249,17 +257,53 @@ textarea[readonly] {
 
 .operation-list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
+  min-height: 0;
+  padding: 0 12px 12px;
   border: 2px solid transparent;
   border-radius: 8px;
+  overflow: auto;
   transition: background 120ms ease, border-color 120ms ease;
 }
 
 .operation-list.is-remove-target {
   border-color: #d98f87;
   background: #faeeec;
+}
+
+.library-label {
+  padding: 12px 14px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 760;
+  text-transform: uppercase;
+}
+
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 12px 6px;
+}
+
+.preset-choice {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-strong);
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 720;
+}
+
+.preset-choice:hover {
+  border-color: #9bc6b4;
+  background: var(--teal-soft);
 }
 
 .operation-choice {
@@ -455,7 +499,17 @@ textarea[readonly] {
 }
 
 @media (max-width: 1100px) {
+  body {
+    overflow: auto;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+  }
+
   .workspace {
+    height: auto;
     grid-template-columns: 1fr;
   }
 
