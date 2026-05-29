@@ -36,6 +36,11 @@ button {
   cursor: pointer;
 }
 
+body.is-pointer-dragging,
+body.is-pointer-dragging * {
+  cursor: grabbing;
+}
+
 button:focus-visible,
 textarea:focus-visible {
   outline: 3px solid rgba(23, 107, 73, 0.26);
@@ -76,7 +81,6 @@ textarea:focus-visible {
 .brand-lockup span,
 .run-state,
 .eyebrow,
-.step-status,
 .stats-row dt {
   color: var(--muted);
 }
@@ -248,6 +252,14 @@ textarea[readonly] {
   flex-direction: column;
   gap: 8px;
   padding: 12px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.operation-list.is-remove-target {
+  border-color: #d98f87;
+  background: #faeeec;
 }
 
 .operation-choice {
@@ -264,20 +276,25 @@ textarea[readonly] {
   background: var(--surface);
   color: var(--text);
   text-align: left;
+  user-select: none;
 }
 
 .operation-choice:hover {
   background: var(--surface-strong);
 }
 
-.operation-choice:disabled {
-  cursor: not-allowed;
-  opacity: 0.48;
+.operation-choice.is-append-blocked {
+  opacity: 0.62;
 }
 
-.operation-choice:not(:disabled):hover {
+.operation-choice:hover {
   border-color: #9bc6b4;
   background: var(--teal-soft);
+}
+
+.operation-choice.is-dragging,
+.recipe-step.is-dragging {
+  opacity: 0.44;
 }
 
 .add-mark {
@@ -319,6 +336,10 @@ textarea[readonly] {
   overflow: auto;
 }
 
+.recipe-list.is-drag-over {
+  background: #f6fbf8;
+}
+
 .recipe-step {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
@@ -329,6 +350,32 @@ textarea[readonly] {
   border: 1px solid #cbded5;
   border-radius: 8px;
   background: var(--teal-soft);
+  cursor: grab;
+  position: relative;
+  user-select: none;
+}
+
+.recipe-step:active {
+  cursor: grabbing;
+}
+
+.recipe-step.is-drop-before::before,
+.recipe-step.is-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--green);
+}
+
+.recipe-step.is-drop-before::before {
+  top: -8px;
+}
+
+.recipe-step.is-drop-after::after {
+  bottom: -8px;
 }
 
 .recipe-empty {
@@ -366,13 +413,6 @@ textarea[readonly] {
 .step-body span {
   color: var(--muted);
   font-size: 13px;
-}
-
-.step-status {
-  min-width: 68px;
-  text-align: right;
-  font-size: 13px;
-  font-weight: 720;
 }
 
 .step-remove {
@@ -484,7 +524,4 @@ textarea[readonly] {
     border-bottom: 0;
   }
 
-  .step-status {
-    text-align: left;
-  }
 }

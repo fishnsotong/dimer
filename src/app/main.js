@@ -19,6 +19,7 @@ const elements = {
   outputStat3Label: document.querySelector("#output-stat-3-label"),
   runState: document.querySelector("#run-state"),
   recipeList: document.querySelector("#recipe-list"),
+  operationList: document.querySelector(".operation-list"),
   notice: document.querySelector("#notice"),
   runButton: document.querySelector("#run-button"),
   clearRecipeButton: document.querySelector("#clear-recipe-button"),
@@ -29,6 +30,10 @@ const elements = {
 };
 
 let recipe = ["reverse-complement"];
+let dragState = null;
+let dropIndex = null;
+let pointerDrag = null;
+let suppressNextClick = false;
 
 function renderDnaStats(prefix, stats) {
   elements[`${prefix}Length`].textContent = `${stats.length} bp`;
@@ -83,20 +88,204 @@ function renderInvalidNotice(invalid) {
   showNotice(`Ignored ${invalid.length} unsupported character${invalid.length === 1 ? "" : "s"}: ${distinct}`);
 }
 
-function getRecipeOutputType() {
+function getRecipeValidation(nextRecipe) {
   let type = "dna";
 
-  for (const operationId of recipe) {
-    const operation = operations[operationId];
+  for (let index = 0; index < nextRecipe.length; index += 1) {
+    const operation = operations[nextRecipe[index]];
 
-    if (!operation || operation.inputType !== type) {
-      return null;
+    if (!operation) {
+      return {
+        valid: false,
+        message: `Unknown operation at step ${index + 1}`,
+      };
+    }
+
+    if (operation.inputType !== type) {
+      return {
+        valid: false,
+        message: `${operation.name} expects ${formatType(operation.inputType)}, but step ${index + 1} receives ${formatType(type)}.`,
+      };
     }
 
     type = operation.outputType;
   }
 
-  return type;
+  return {
+    outputType: type,
+    valid: true,
+  };
+}
+
+function getAppendValidation(operationId) {
+  return getRecipeValidation([...recipe, operationId]);
+}
+
+function commitRecipe(nextRecipe) {
+  const validation = getRecipeValidation(nextRecipe);
+
+  if (!validation.valid) {
+    showNotice(validation.message);
+    return false;
+  }
+
+  recipe = nextRecipe;
+  renderRecipe();
+  run();
+  return true;
+}
+
+function removeRecipeStep(index) {
+  return commitRecipe(recipe.filter((_, stepIndex) => stepIndex !== index));
+}
+
+function insertRecipeStep(operationId, index) {
+  const nextRecipe = [...recipe];
+  nextRecipe.splice(index, 0, operationId);
+  return commitRecipe(nextRecipe);
+}
+
+function moveRecipeStep(fromIndex, targetIndex) {
+  const nextRecipe = [...recipe];
+  const [operationId] = nextRecipe.splice(fromIndex, 1);
+  const adjustedIndex = targetIndex > fromIndex ? targetIndex - 1 : targetIndex;
+
+  nextRecipe.splice(adjustedIndex, 0, operationId);
+  return commitRecipe(nextRecipe);
+}
+
+function clearDropTarget() {
+  dropIndex = null;
+  elements.recipeList.classList.remove("is-drag-over");
+  elements.operationList.classList.remove("is-remove-target");
+  elements.recipeList.querySelectorAll(".is-drop-before, .is-drop-after").forEach((step) => {
+    step.classList.remove("is-drop-before", "is-drop-after");
+  });
+}
+
+function getDropIndex(event) {
+  const step = event.target.closest(".recipe-step");
+
+  if (!step) {
+    return recipe.length;
+  }
+
+  const index = Number(step.dataset.stepIndex);
+  const rect = step.getBoundingClientRect();
+  const midpoint = rect.top + rect.height / 2;
+
+  return event.clientY < midpoint ? index : index + 1;
+}
+
+function getPointerDropIndex(x, y) {
+  const target = document.elementFromPoint(x, y);
+
+  if (!target || !elements.recipeList.contains(target)) {
+    return null;
+  }
+
+  const step = target.closest(".recipe-step");
+
+  if (!step) {
+    return recipe.length;
+  }
+
+  const index = Number(step.dataset.stepIndex);
+  const rect = step.getBoundingClientRect();
+  const midpoint = rect.top + rect.height / 2;
+
+  return y < midpoint ? index : index + 1;
+}
+
+function isPointerOverOperationList(x, y) {
+  const target = document.elementFromPoint(x, y);
+  return Boolean(target && elements.operationList.contains(target));
+}
+
+function renderRemoveTarget() {
+  clearDropTarget();
+  elements.operationList.classList.add("is-remove-target");
+}
+
+function renderDropTarget(index) {
+  clearDropTarget();
+  dropIndex = index;
+  elements.recipeList.classList.add("is-drag-over");
+
+  if (recipe.length === 0) {
+    return;
+  }
+
+  const stepIndex = index >= recipe.length ? recipe.length - 1 : index;
+  const step = elements.recipeList.querySelector(`[data-step-index="${stepIndex}"]`);
+
+  if (!step) {
+    return;
+  }
+
+  step.classList.add(index >= recipe.length ? "is-drop-after" : "is-drop-before");
+}
+
+function startPointerDrag(sourceElement, source, event) {
+  if (event.button !== 0) {
+    return;
+  }
+
+  pointerDrag = {
+    sourceElement,
+    startX: event.clientX,
+    startY: event.clientY,
+    active: false,
+    ...source,
+  };
+}
+
+function activatePointerDrag() {
+  if (!pointerDrag || pointerDrag.active) {
+    return;
+  }
+
+  pointerDrag.active = true;
+  dragState = {
+    operationId: pointerDrag.operationId,
+    source: pointerDrag.source,
+    stepIndex: pointerDrag.stepIndex,
+  };
+  suppressNextClick = true;
+  document.body.classList.add("is-pointer-dragging");
+  pointerDrag.sourceElement.classList.add("is-dragging");
+}
+
+function finishPointerDrag(event) {
+  if (!pointerDrag) {
+    return;
+  }
+
+  if (pointerDrag.active) {
+    const shouldRemove =
+      pointerDrag.source === "recipe" && isPointerOverOperationList(event.clientX, event.clientY);
+    const targetIndex = shouldRemove ? null : getPointerDropIndex(event.clientX, event.clientY);
+
+    if (shouldRemove) {
+      removeRecipeStep(pointerDrag.stepIndex);
+    } else if (targetIndex !== null) {
+      if (pointerDrag.source === "library") {
+        insertRecipeStep(pointerDrag.operationId, targetIndex);
+      } else {
+        moveRecipeStep(pointerDrag.stepIndex, targetIndex);
+      }
+    }
+  }
+
+  pointerDrag.sourceElement.classList.remove("is-dragging");
+  document.body.classList.remove("is-pointer-dragging");
+  pointerDrag = null;
+  dragState = null;
+  clearDropTarget();
+
+  setTimeout(() => {
+    suppressNextClick = false;
+  }, 0);
 }
 
 function renderRecipe() {
@@ -113,6 +302,8 @@ function renderRecipe() {
     const operation = operations[operationId];
     const step = document.createElement("li");
     step.className = "recipe-step";
+    step.draggable = true;
+    step.dataset.stepIndex = String(index);
     step.innerHTML = `
       <span class="step-number">${index + 1}</span>
       <div class="step-body">
@@ -124,13 +315,12 @@ function renderRecipe() {
     elements.recipeList.append(step);
   });
 
-  const outputType = getRecipeOutputType();
-
   for (const choice of elements.operationChoices) {
-    const operation = operations[choice.dataset.operation];
-    const canAppend = outputType === operation.inputType;
-    choice.disabled = !canAppend;
-    choice.classList.toggle("is-disabled", !canAppend);
+    const canAppend = getAppendValidation(choice.dataset.operation).valid;
+    choice.draggable = true;
+    choice.classList.toggle("is-append-blocked", !canAppend);
+    choice.dataset.appendBlocked = String(!canAppend);
+    choice.title = canAppend ? "Add to recipe" : "Drag into a valid position or remove later steps";
   }
 }
 
@@ -177,9 +367,7 @@ async function copyOutput() {
 elements.input.addEventListener("input", run);
 elements.runButton.addEventListener("click", run);
 elements.clearRecipeButton.addEventListener("click", () => {
-  recipe = [];
-  renderRecipe();
-  run();
+  commitRecipe([]);
 });
 elements.sampleButton.addEventListener("click", () => {
   elements.input.value = SAMPLE_SEQUENCE;
@@ -193,26 +381,182 @@ elements.clearButton.addEventListener("click", () => {
 elements.copyButton.addEventListener("click", copyOutput);
 for (const choice of elements.operationChoices) {
   choice.addEventListener("click", () => {
-    if (choice.disabled) {
+    if (suppressNextClick) {
       return;
     }
 
-    recipe = [...recipe, choice.dataset.operation];
-    renderRecipe();
-    run();
+    if (!getAppendValidation(choice.dataset.operation).valid) {
+      showNotice("That operation cannot be appended to the current recipe. Drag it into an earlier valid position, or remove later steps first.");
+      return;
+    }
+
+    insertRecipeStep(choice.dataset.operation, recipe.length);
+  });
+
+  choice.addEventListener("dragstart", (event) => {
+    dragState = {
+      operationId: choice.dataset.operation,
+      source: "library",
+    };
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData("text/plain", choice.dataset.operation);
+    choice.classList.add("is-dragging");
+  });
+
+  choice.addEventListener("pointerdown", (event) => {
+    startPointerDrag(
+      choice,
+      {
+        operationId: choice.dataset.operation,
+        source: "library",
+      },
+      event,
+    );
+  });
+
+  choice.addEventListener("dragend", () => {
+    dragState = null;
+    choice.classList.remove("is-dragging");
+    clearDropTarget();
   });
 }
 elements.recipeList.addEventListener("click", (event) => {
+  if (suppressNextClick) {
+    return;
+  }
+
   const removeButton = event.target.closest("[data-step-index]");
 
   if (!removeButton) {
     return;
   }
 
-  recipe = recipe.filter((_, index) => index !== Number(removeButton.dataset.stepIndex));
-  renderRecipe();
-  run();
+  removeRecipeStep(Number(removeButton.dataset.stepIndex));
 });
+elements.recipeList.addEventListener("dragstart", (event) => {
+  const step = event.target.closest(".recipe-step");
+
+  if (!step) {
+    return;
+  }
+
+  dragState = {
+    source: "recipe",
+    stepIndex: Number(step.dataset.stepIndex),
+  };
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", step.dataset.stepIndex);
+  step.classList.add("is-dragging");
+});
+elements.recipeList.addEventListener("pointerdown", (event) => {
+  if (event.target.closest("button")) {
+    return;
+  }
+
+  const step = event.target.closest(".recipe-step");
+
+  if (!step) {
+    return;
+  }
+
+  startPointerDrag(
+    step,
+    {
+      source: "recipe",
+      stepIndex: Number(step.dataset.stepIndex),
+    },
+    event,
+  );
+});
+elements.recipeList.addEventListener("dragover", (event) => {
+  if (!dragState) {
+    return;
+  }
+
+  event.preventDefault();
+  event.dataTransfer.dropEffect = dragState.source === "library" ? "copy" : "move";
+  renderDropTarget(getDropIndex(event));
+});
+elements.recipeList.addEventListener("dragleave", (event) => {
+  if (!elements.recipeList.contains(event.relatedTarget)) {
+    clearDropTarget();
+  }
+});
+elements.recipeList.addEventListener("drop", (event) => {
+  if (!dragState) {
+    return;
+  }
+
+  event.preventDefault();
+  const targetIndex = dropIndex ?? getDropIndex(event);
+  const committed =
+    dragState.source === "library"
+      ? insertRecipeStep(dragState.operationId, targetIndex)
+      : moveRecipeStep(dragState.stepIndex, targetIndex);
+
+  if (!committed) {
+    clearDropTarget();
+  }
+
+  dragState = null;
+});
+elements.recipeList.addEventListener("dragend", () => {
+  dragState = null;
+  clearDropTarget();
+});
+elements.operationList.addEventListener("dragover", (event) => {
+  if (dragState?.source !== "recipe") {
+    return;
+  }
+
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  renderRemoveTarget();
+});
+elements.operationList.addEventListener("dragleave", (event) => {
+  if (!elements.operationList.contains(event.relatedTarget)) {
+    clearDropTarget();
+  }
+});
+elements.operationList.addEventListener("drop", (event) => {
+  if (dragState?.source !== "recipe") {
+    return;
+  }
+
+  event.preventDefault();
+  removeRecipeStep(dragState.stepIndex);
+  dragState = null;
+  clearDropTarget();
+});
+document.addEventListener("pointermove", (event) => {
+  if (!pointerDrag) {
+    return;
+  }
+
+  const deltaX = event.clientX - pointerDrag.startX;
+  const deltaY = event.clientY - pointerDrag.startY;
+  const distance = Math.hypot(deltaX, deltaY);
+
+  if (!pointerDrag.active && distance < 6) {
+    return;
+  }
+
+  activatePointerDrag();
+  if (pointerDrag.source === "recipe" && isPointerOverOperationList(event.clientX, event.clientY)) {
+    renderRemoveTarget();
+    return;
+  }
+
+  const targetIndex = getPointerDropIndex(event.clientX, event.clientY);
+
+  if (targetIndex === null) {
+    clearDropTarget();
+  } else {
+    renderDropTarget(targetIndex);
+  }
+});
+document.addEventListener("pointerup", finishPointerDrag);
+document.addEventListener("pointercancel", finishPointerDrag);
 
 elements.input.value = SAMPLE_SEQUENCE;
 renderRecipe();
