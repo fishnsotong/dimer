@@ -3,10 +3,122 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=DNA.htm">
-  <title>DNA Sequence Processing</title>
+  <title>dimer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/app/styles.css">
 </head>
 <body>
-  <p><a href="DNA.htm">Open DNA Sequence Processing</a></p>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <h1>dimer</h1>
+        <span>BioBuilder workbench</span>
+      </div>
+      <div class="run-state" id="run-state" aria-live="polite">Ready</div>
+    </header>
+
+    <main class="workspace" aria-label="dimer workspace">
+      <section class="builder-column" aria-label="Recipe builder">
+        <aside class="panel library-panel" aria-labelledby="library-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Available</p>
+              <h2 id="library-title">Operations</h2>
+            </div>
+          </div>
+          <div class="operation-list" role="list" aria-label="Available operations">
+            <button class="operation-choice" type="button" data-operation="reverse-complement">
+              <span class="add-mark">+</span>
+              <span>
+                <strong>Reverse complement</strong>
+                <small>DNA -> DNA</small>
+              </span>
+            </button>
+            <button class="operation-choice" type="button" data-operation="translate">
+              <span class="add-mark">+</span>
+              <span>
+                <strong>Translate</strong>
+                <small>DNA -> protein</small>
+              </span>
+            </button>
+          </div>
+        </aside>
+
+        <section class="panel recipe-panel" aria-labelledby="recipe-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Recipe</p>
+              <h2 id="recipe-title">Pipeline</h2>
+            </div>
+            <div class="button-row">
+              <button class="ghost-button" type="button" id="clear-recipe-button">Clear</button>
+              <button class="primary-button" type="button" id="run-button">Run</button>
+            </div>
+          </div>
+          <ol class="recipe-list" id="recipe-list"></ol>
+          <div class="notice" id="notice" hidden></div>
+        </section>
+      </section>
+
+      <section class="io-stack" aria-label="Sequence input and output">
+        <section class="panel io-panel" aria-labelledby="input-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Input</p>
+              <h2 id="input-title">DNA</h2>
+            </div>
+            <div class="button-row">
+              <button class="ghost-button" type="button" id="sample-button">Sample</button>
+              <button class="ghost-button" type="button" id="clear-button">Clear</button>
+            </div>
+          </div>
+          <label class="sr-only" for="sequence-input">DNA sequence</label>
+          <textarea id="sequence-input" spellcheck="false" autocomplete="off"></textarea>
+          <dl class="stats-row" aria-label="input sequence stats">
+            <div>
+              <dt>Length</dt>
+              <dd id="input-length">0 bp</dd>
+            </div>
+            <div>
+              <dt>GC</dt>
+              <dd id="input-gc">0.0%</dd>
+            </div>
+            <div>
+              <dt>Ambiguous</dt>
+              <dd id="input-ambiguous">0</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="panel io-panel" aria-labelledby="output-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Output</p>
+              <h2 id="output-title">DNA</h2>
+            </div>
+            <button class="ghost-button" type="button" id="copy-button">Copy</button>
+          </div>
+          <label class="sr-only" for="sequence-output">Recipe output</label>
+          <textarea id="sequence-output" spellcheck="false" readonly></textarea>
+          <dl class="stats-row" aria-label="output sequence stats">
+            <div>
+              <dt id="output-stat-1-label">Length</dt>
+              <dd id="output-length">0 bp</dd>
+            </div>
+            <div>
+              <dt id="output-stat-2-label">GC</dt>
+              <dd id="output-gc">0.0%</dd>
+            </div>
+            <div>
+              <dt id="output-stat-3-label">Ambiguous</dt>
+              <dd id="output-ambiguous">0</dd>
+            </div>
+          </dl>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="src/app/main.js"></script>
 </body>
 </html>
