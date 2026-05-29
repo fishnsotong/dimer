@@ -1,0 +1,174 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html>
+<head>
+<title>DNA Sequence Processing</title>
+<script TYPE="text/javascript">
+//Clean
+	String.prototype.clean=function(){return this.replace(/[\W,\d]/g,'');}
+//Reverse complement
+	var mapComplement={a:"t",t:"a",c:"g",g:"c",A:"T",T:"A",C:"G",G:"C"}
+	String.prototype.reverseComplement=function(){
+		RC=this.replace(/a|t|c|g|A|T|C|G/g, function(m){return mapComplement[m];});
+		RC=RC.split("").reverse().join("");
+		return RC;}
+//GC content
+	String.prototype.GC=function(){
+		var T=0;
+		for(var i=0;i<this.length;++i){if(this[i]=='g'||this[i]=='G'||this[i]=='c'||this[i]=='C')T++;}
+		T=100*T/this.length;
+		return T.toFixed(1);}
+//Calculate
+	String.prototype.calculate=function(M){
+		document.getElementById('LnS').innerHTML="LnS : "+this.length;
+		document.getElementById('GC%').innerHTML="GC% : "+this.GC();}
+//Plus
+		String.prototype.plus=function(){return "x" + this;}
+//Minus
+		String.prototype.minus=function(){return this.slice(1);}
+//Peptide sequence
+	var mapTranslate={ATT:"I",ATC:"I",ATA:"I",CTT:"L",CTC:"L",CTA:"L",CTG:"L",TTA:"L",TTG:"L",GTT:"V",GTC:"V",GTA:"V",GTG:"V",TTT:"F",TTC:"F",ATG:"M",TGT:"C",TGC:"C",GCT:"A",GCC:"A",GCA:"A",GCG:"A",GGT:"G",GGC:"G",GGA:"G",GGG:"G",CCT:"P",CCC:"P",CCA:"P",CCG:"P",ACT:"T",ACC:"T",ACA:"T",ACG:"T",TCT:"S",TCC:"S",TCA:"S",TCG:"S",AGT:"S",AGC:"S",TAT:"Y",TAC:"Y",TGG:"W",CAA:"Q",CAG:"Q",AAT:"N",AAC:"N",CAT:"H",CAC:"H",GAA:"E",GAG:"E",GAT:"D",GAC:"D",AAA:"K",AAG:"K",CGT:"R",CGC:"R",CGA:"R",CGG:"R",AGA:"R",AGG:"R",TAA:"-",TAG:"-",TGA:"-",}
+	String.prototype.peptide=function(){
+		var codons=this.match(/.{1,3}/g);
+		var aminoAcids=codons;
+		for(var i=0;i<aminoAcids.length;i++){aminoAcids[i]=mapTranslate[aminoAcids[i].toUpperCase()];if(aminoAcids[i]==null){aminoAcids[i]="x"};}
+		return aminoAcids.join("");}
+//Translate
+	String.prototype.translate=function(){
+		var aminoAcids=this.peptide();
+		aminoAcids=aminoAcids.split("").join("  ");
+		aminoAcids=aminoAcids.match(/.{1,60}/g);
+		var nucleotides=this.match(/.{1,60}/g);
+		for(var i=0;i<aminoAcids.length;i++){
+			var j=(i*20+1).toString();
+			while(j.length<6){j=j+' ';}
+			aminoAcids[i]=j+aminoAcids[i]+'\n';
+			nucleotides[i]="      "+nucleotides[i]+'\n';
+			aminoAcids[i]=aminoAcids[i]+nucleotides[i]}
+		return aminoAcids.join("");}
+//Melting temperature, M==mismatch
+	String.prototype.meltingTemperature=function(M){
+		var T=this.GC();
+		T*=0.41;
+		M*=100/this.length;
+		T=81.5+T-675/this.length-M;
+		return T.toFixed(1)}
+//OligoCalculate
+	String.prototype.Ocalculate=function(){
+		document.getElementById('Fwd').innerHTML=this;
+		document.getElementById('Rev').innerHTML=this.reverseComplement();
+		document.getElementById('Mp').innerHTML="Mp : "+this.meltingTemperature(0);
+		document.getElementById('LnP').innerHTML="Ln : "+this.length;}
+//Get sequence front and back region for primer
+	String.prototype.Pget=function(){
+		f = this.substring(0,60);
+		f = f.toUpperCase();
+		document.getElementById('SeqF').innerHTML=f;
+		document.getElementById('LnF').innerHTML=30;
+		r = this.reverseComplement().substring(0,60);
+		r = r.toUpperCase();
+		document.getElementById('SeqR').innerHTML=r;
+		document.getElementById('LnR').innerHTML=30;}
+//PrimerCalculate
+	function Pcalculate(){
+		fl = document.getElementById('LnF').innerHTML;
+		f = document.getElementById('SeqF').innerHTML;
+		f = f.substring(0,fl);
+		document.getElementById('PrimerF').innerHTML=f;
+		document.getElementById('MpF').innerHTML="MpF   "+f.meltingTemperature(0);
+		rl = document.getElementById('LnR').innerHTML;
+		r = document.getElementById('SeqR').innerHTML;
+		r = r.substring(0,rl);
+		document.getElementById('PrimerR').innerHTML=r;
+		document.getElementById('MpR').innerHTML="MpR   "+r.meltingTemperature(0);}
+//Increase/decrease length of forward/reverse primer
+	function Fplus(){document.getElementById('LnF').innerHTML ++;}
+	function Fminus(){document.getElementById('LnF').innerHTML --;}
+	function Rplus(){document.getElementById('LnR').innerHTML ++;}
+	function Rminus(){document.getElementById('LnR').innerHTML --;}
+//Output sequences to order from IDT
+	String.prototype.IDTorder=function(V){
+		var F="ffff";var R="rrrr";
+		if(V=="pACYC"){F="ccagagcggatcagga";R="ccaattgagatctgccatatg";}
+		else if (V=="MBP"){F="gtattttcagggcgcccat";R="ccaattgagatctgccatatg";}
+		else if (V=="pCMV"){F="ccgtcagagccacc";R="gatccgctctggcc";}
+		else if (V=="pPICalpha"){F="gctgaagctgaaggtaccgga";R="ctgccggcggccgccga";}
+		else if (V=="HMT"){F="gtacttccaatccaat";R="gttatccacttccaat";}
+		else if (V=="pET28a"){F="ccgcgcggcagccat";R="ggtggtggtgctcgag";}
+		else if (V=="pET28n2"){F="cagcagcggctcagga";R="ctcgaattcggatccaag";}
+		
+		document.getElementById('IDTfname').innerHTML=">"+this+"f";
+		document.getElementById('IDTfseq').innerHTML=F+document.getElementById('PrimerF').innerHTML;
+		document.getElementById('IDTrname').innerHTML=">"+this+"r";
+		document.getElementById('IDTrseq').innerHTML=R+document.getElementById('PrimerR').innerHTML;
+		document.getElementById('IDTlength').innerHTML="LnF  "+document.getElementById('IDTfseq').innerHTML.length+"   LnR   "+document.getElementById('IDTrseq').innerHTML.length;}
+
+</script>
+</head>
+
+<body>
+<FORM NAME="Calc">
+Nucleotide Sequence :
+<br>
+<textarea NAME="Sequence" ROWS="20" COLS="60" ONBLUR="Calc.Sequence.value=Calc.Sequence.value.clean()"></textarea>
+<textarea NAME="Translation" ROWS="20" COLS="70"></textarea>
+<img src="GeneticCode.jpg" alt="Genetic code">
+<br>
+<INPUT TYPE="button" VALUE="Reverse Complement" ONCLICK="Calc.Sequence.value=Calc.Sequence.value.reverseComplement()">
+<INPUT TYPE="button" VALUE="Translate" ONCLICK="Calc.Translation.value=Calc.Sequence.value.translate()">
+<INPUT TYPE="button" VALUE="Calculate" ONCLICK="Calc.Sequence.value.calculate()">
+<INPUT TYPE="button" VALUE="+" ONCLICK="Calc.Sequence.value=Calc.Sequence.value.plus()">
+<INPUT TYPE="button" VALUE="-" ONCLICK="Calc.Sequence.value=Calc.Sequence.value.minus()">
+<br>
+<div id="LnS"></div>
+<div id="GC%"></div>
+
+Primer :
+<INPUT TYPE="text" NAME="Primer" SIZE="60" ONBLUR="Calc.Primer.value=Calc.Primer.value.clean()" ONKEYDOWN="if (event.keyCode == 13)Calc.Primer.value.Ocalculate()"/>
+<br>
+Mismatch :
+<INPUT TYPE="text" NAME="Mismatch" SIZE="2" ONKEYDOWN="if (event.keyCode == 13)Calc.Primer.value.meltingTemperature(Calc.Mismatch.value)"/>
+<div id="Fwd"></div>
+<div id="Rev"></div>
+<div id="Mp"></div>
+<div id="LnP"></div>
+
+<INPUT TYPE="button" VALUE="PCR" ONCLICK="Calc.Sequence.value.Pget();Pcalculate()">
+<br>
+<INPUT TYPE="button" VALUE="+" ONCLICK="Fplus();Pcalculate()">
+<INPUT TYPE="button" VALUE="-" ONCLICK="Fminus();Pcalculate()">
+<div id="SeqF"></div>
+<div id="PrimerF"></div>
+<div id="MpF"></div>
+<div id="LnF"></div>
+<INPUT TYPE="button" VALUE="+" ONCLICK="Rplus();Pcalculate()">
+<INPUT TYPE="button" VALUE="-" ONCLICK="Rminus();Pcalculate()">
+<div id="SeqR"></div>
+<div id="PrimerR"></div>
+<div id="MpR"></div>
+<div id="LnR"></div>
+
+Name :
+<INPUT TYPE="text" NAME="SeqName" SIZE="8" ONKEYDOWN="if (event.keyCode == 13)Calc.SeqName.value.IDTorder(Vector.value)"/>
+<input type="button" value="IDT" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">
+<input type="radio" name="Vector" value="pACYC" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">pACYC
+<input type="radio" name="Vector" value="MBP" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">MBP
+<input type="radio" name="Vector" value="pCMV" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">pCMV
+<input type="radio" name="Vector" value="pPICalpha" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">pPICalpha
+<input type="radio" name="Vector" value="HMT" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">HMT
+<input type="radio" name="Vector" value="pET28a" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">pET28a
+<input type="radio" name="Vector" value="pET28n2" ONCLICK="Calc.SeqName.value.IDTorder(Vector.value)">pET28n2<br>
+
+<div id="IDTfname"></div>
+<div id="IDTfseq"></div>
+<div id="IDTrname"></div>
+<div id="IDTrseq"></div>
+<div id="IDTlength"></div>
+
+<INPUT TYPE="button" VALUE="Peptide FASTA" ONCLICK="Calc.AminoAcids.value=Calc.Sequence.value.peptide()">
+<br>
+<textarea NAME="AminoAcids" ROWS="8" COLS="60"></textarea>
+</FORM>
+
+</body>
+</html>
